@@ -2105,27 +2105,32 @@ function modalLinks(){
 }
 
 /* ---------- nuevo video ---------- */
-function mensajeWhats(it){
+const TIPOS_MSG = [['revision', 'Pendiente de revisión'], ['correcciones', 'Revisión de correcciones'], ['toni', 'Necesito intervención de Toni']];
+function tipoMsgDefecto(it){
   const v = ultimaVersion(it);
-  const cat = CAT[it.plan.categoria];
-  let estado = EST[it.estado].n;
-  if(it.estado === 'revision' && v && v.estado === 'pendiente') estado = 'V' + v.n + ' lista para que la revises';
-  else if(it.estado === 'revision' && v && v.estado === 'cambios') estado = 'Corrigiendo la V' + v.n;
-  const toni = toniPendiente(it) ? '\n🎙️ Necesito tu ' + (TONI_TIPOS[it.plan.toni.tipo] || 'grabación') + (it.plan.toni.limite ? ' antes del ' + fCorta(it.plan.toni.limite) : '') : '';
-  return '🎷 ' + (it.titulo || 'Video') + (cat ? ' (' + cat.e + ' ' + cat.n + ')' : '') + '\n' + estado + toni + '\n' + linkTarjeta(it);
+  if(toniPendiente(it)) return 'toni';
+  if(v && v.n > 1) return 'correcciones';
+  return 'revision';
+}
+function mensajeWhats(it, tipo){
+  const t = TIPOS_MSG.find(x => x[0] === tipo) || TIPOS_MSG[0];
+  return '🎷 ' + (it.titulo || 'Video') + '\n' + t[1] + '\n' + linkTarjeta(it);
 }
 function modalCompartir(){
   const it = itemPor(abierto); if(!it) return;
-  const url = linkTarjeta(it), txt = mensajeWhats(it);
+  const url = linkTarjeta(it), tipo = tipoMsgDefecto(it), txt = mensajeWhats(it, tipo);
   $('#modal-root').innerHTML = '<div class="modal-wrap" data-act="cerrarModal"><div class="modal" role="dialog" aria-modal="true" aria-labelledby="cmp-t">'
     + '<h3 id="cmp-t">Compartir esta tarjeta</h3>'
     + '<p class="hint" style="margin:0 0 12px">Quien abra el link entra directo a este video en el tablero.</p>'
+    + '<label class="field" for="cmp-tipo"><span>Tipo de mensaje</span><select class="inp" id="cmp-tipo">' + TIPOS_MSG.map(x => '<option value="' + x[0] + '"' + (x[0] === tipo ? ' selected' : '') + '>' + esc(x[1]) + '</option>').join('') + '</select></label>'
+    + '<label class="field" for="cmp-msg"><span>Mensaje para WhatsApp</span><textarea class="inp" id="cmp-msg" rows="4">' + esc(txt) + '</textarea></label>'
     + '<label class="field" for="cmp-url"><span>Link</span><input class="inp" id="cmp-url" readonly value="' + esc(url) + '"></label>'
-    + '<label class="field" for="cmp-msg"><span>Mensaje para WhatsApp</span><textarea class="inp" id="cmp-msg" rows="5">' + esc(txt) + '</textarea></label>'
     + '<div class="modal-actions"><button class="btn" data-act="cerrarModal">Cerrar</button><button class="btn" data-act="copiarLink">Copiar link</button><a class="btn primary" id="cmp-wa" href="https://wa.me/?text=' + encodeURIComponent(txt) + '" target="_blank" rel="noopener">Mandar por WhatsApp</a></div>'
     + '</div></div>';
-  const msg = $('#cmp-msg');
-  msg.addEventListener('input', () => { $('#cmp-wa').href = 'https://wa.me/?text=' + encodeURIComponent(msg.value); });
+  const msg = $('#cmp-msg'), wa = $('#cmp-wa');
+  const act = () => { wa.href = 'https://wa.me/?text=' + encodeURIComponent(msg.value); };
+  msg.addEventListener('input', act);
+  $('#cmp-tipo').addEventListener('change', e => { msg.value = mensajeWhats(it, e.target.value); act(); });
 }
 function modalNuevo(){
   $('#modal-root').innerHTML = '<div class="modal-wrap" data-act="cerrarModal"><div class="modal" role="dialog" aria-modal="true" aria-labelledby="nm-t">'
