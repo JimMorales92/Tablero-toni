@@ -30,6 +30,7 @@
   --ok-soft:#E1F2E5;
   --shadow:0 1px 2px rgba(23,32,44,.06),0 4px 14px rgba(23,32,44,.06);
   --shadow-lift:0 6px 24px rgba(23,32,44,.16);
+  --s-propuesta:#B23A78;
   --s-seleccion:#71809A;
   --s-instrucciones:#8A63D2;
   --s-listo:#2F74D0;
@@ -52,7 +53,7 @@
     --danger:#F07A63; --danger-soft:#3D2019; --ok:#5EC27A; --ok-soft:#173222;
     --shadow:0 1px 2px rgba(0,0,0,.3),0 4px 14px rgba(0,0,0,.25);
     --shadow-lift:0 8px 28px rgba(0,0,0,.5);
-    --s-seleccion:#8E9BB3; --s-instrucciones:#A889E6; --s-listo:#5C9BEB;
+    --s-propuesta:#E879B0; --s-seleccion:#8E9BB3; --s-instrucciones:#A889E6; --s-listo:#5C9BEB;
     --s-edicion:#E9AE3F; --s-revision:#F2825F; --s-publicar:#3BBDAF; --s-publicado:#5EC27A; --s-archivado:#7E8794;
     color-scheme:dark;
   }
@@ -472,6 +473,32 @@ button.pill{cursor:pointer}
 .switch input{width:20px;height:20px;accent-color:var(--s-publicar)}
 .share-box{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
 .share-box .lnk{flex:1 1 220px;font-size:12.5px;color:var(--muted);overflow-wrap:anywhere}
+
+/* --- propuestas para Toni --- */
+.vistas{display:flex;gap:4px;background:var(--surface-3);border-radius:999px;padding:4px}
+.vistas button{border:0;background:none;border-radius:999px;padding:8px 14px;font-weight:600;font-size:14px;color:var(--muted);display:flex;gap:7px;align-items:center;white-space:nowrap}
+.vistas button[aria-pressed=true]{background:var(--surface);color:var(--ink);box-shadow:var(--shadow)}
+.vistas .n{font-size:12px;font-weight:700;background:var(--s-propuesta);color:var(--surface);border-radius:999px;padding:1px 7px;font-variant-numeric:tabular-nums}
+.board.props{display:block;overflow:visible}
+.props-in{max-width:1180px;margin:0 auto}
+.props-top{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:22px}
+.props-top h2{font-family:var(--display);font-weight:650;font-size:20px;margin:0}
+.props-top p{margin:2px 0 0;color:var(--muted);font-size:14px;max-width:62ch}
+.props-top > div:first-child{flex:1 1 320px}
+.props-acts{display:flex;gap:8px;flex-wrap:wrap}
+.props-g{margin:0 0 28px}
+.props-g h3{font-family:var(--display);font-weight:650;font-size:16px;margin:0 0 10px}
+.props-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(264px,1fr));gap:14px;align-items:start}
+.prop-guion{font-size:13.5px;color:var(--muted);line-height:1.45;white-space:pre-line;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+.grid.prop{grid-template-columns:minmax(0,520px) minmax(0,1fr)}
+.prop-vids{display:grid;grid-template-columns:1fr 1fr;gap:12px;align-items:start}
+.prop-vids h4{font-family:var(--display);font-weight:650;font-size:15px;margin:0 0 8px}
+.prop-vids .frame-empty{aspect-ratio:9/16;display:flex;flex-direction:column;gap:12px;align-items:center;justify-content:center;text-align:center;padding:12px}
+.prop-vids .vid-links{margin-top:8px}
+.prop-hist{border-top:1px solid var(--line);margin-top:14px;padding-top:12px;font-size:14px;white-space:pre-line}
+.prop-hist small{display:block;color:var(--muted)}
+@media (max-width:860px){.grid.prop{grid-template-columns:1fr}}
+@media (max-width:640px){.vistas{order:4;flex:1 1 100%}.vistas button{flex:1;justify-content:center}}
 </style>
 </head>
 <body>
@@ -480,6 +507,10 @@ button.pill{cursor:pointer}
   <div class="brand">
     <h1>Máquina Tonisaxmusic</h1>
     <p>Flujo de los videos de Toni, de la selección a la publicación</p>
+  </div>
+  <div class="vistas" role="group" aria-label="Vista">
+    <button data-act="vista" data-a="tablero" aria-pressed="true">Tablero</button>
+    <button data-act="vista" data-a="propuestas" aria-pressed="false">Propuestas <span class="n" id="n-props" hidden></span></button>
   </div>
   <span class="badge-lectura" id="badge-lectura" hidden>Solo lectura</span>
   <span class="sync" id="sync" role="status">Cargando</span>
@@ -494,7 +525,7 @@ button.pill{cursor:pointer}
       <button data-act="exportar">Descargar correcciones de Toni</button>
     </div>
   </div>
-  <button class="btn primary solo-edita" data-act="nuevo">Nuevo video</button>
+  <button class="btn primary solo-edita" id="btn-nuevo" data-act="nuevo">Nuevo video</button>
 </header>
 
 <div id="avisos"></div>
@@ -525,6 +556,8 @@ const CATS = [{"id":"reto-oido","n":"Reto de oído","e":"🎧","r":"Nunca pongas
 const CAT = Object.fromEntries(CATS.map(c => [c.id, c]));
 function subDe(it){ const c = CAT[it.plan && it.plan.categoria]; return c && it.plan.subcategoria ? c.s.find(s => s.id === it.plan.subcategoria) : null; }
 const EST = Object.fromEntries(ESTADOS.map((e, i) => [e.k, Object.assign({ i }, e)]));
+/* Las propuestas viven en su propia vista: no son una columna del tablero */
+EST.propuesta = { k:'propuesta', n:'Propuesta para Toni', i:-1 };
 const PLATAFORMAS = ['Instagram', 'TikTok', 'YouTube Shorts', 'YouTube', 'Facebook'];
 const CAMPOS_INSTR = [
   ['guion', 'Guion', 'El texto que va en pantalla o la idea del guion'],
@@ -547,6 +580,7 @@ let verArchivados = false;
 let filtro = '';
 let mesActivo = (() => { try{ return localStorage.getItem('tablero-mes') || mesActual(); }catch(e){ return mesActual(); } })();
 function mesActual(){ const d = new Date(); return d.getFullYear() + '-' + String(d.getMonth()+1).padStart(2,'0'); }
+let vista = 'tablero';     // tablero | propuestas
 let abierto = null;        // id del video abierto
 let tab = null;            // pestaña del detalle
 let verSel = {};           // versión elegida por video
@@ -564,6 +598,20 @@ function driveId(url){ const m = String(url || '').match(/[-\w]{25,}/); return m
 function driveEmbed(url){ const id = driveId(url); return id ? 'https://drive.google.com/file/d/' + id + '/preview' : null; }
 function driveVer(url){ const id = driveId(url); return id ? 'https://drive.google.com/file/d/' + id + '/view' : null; }
 function driveDescarga(url){ const id = driveId(url); return id ? 'https://drive.google.com/uc?export=download&id=' + id : null; }
+/* reproductor para cualquier link: Drive, Instagram, YouTube o TikTok */
+function esWeb(url){ return /^https?:\/\//i.test(String(url || '').trim()); }
+function embedDe(url){
+  const u = String(url || '').trim(); let m;
+  if((m = u.match(/instagram\.com\/(?:[\w.]+\/)?(reels?|p|tv)\/([\w-]+)/i))) return 'https://www.instagram.com/' + (m[1].toLowerCase() === 'p' ? 'p' : 'reel') + '/' + m[2] + '/embed/';
+  if((m = u.match(/(?:youtu\.be\/|youtube\.com\/(?:shorts\/|embed\/|watch\?(?:.*&)?v=))([\w-]{11})/i))) return 'https://www.youtube.com/embed/' + m[1];
+  if((m = u.match(/tiktok\.com\/.*\/video\/(\d+)/i))) return 'https://www.tiktok.com/embed/v2/' + m[1];
+  if(/(drive|docs)\.google\.com/i.test(u) && !/\/folders\//.test(u)) return driveEmbed(u);
+  return null;
+}
+function sitioDe(url){
+  const h = (String(url || '').match(/^https?:\/\/([^\/?#]+)/i) || [])[1] || '';
+  return /instagram/i.test(h) ? 'Instagram' : /youtu/i.test(h) ? 'YouTube' : /tiktok/i.test(h) ? 'TikTok' : /google/i.test(h) ? 'Drive' : 'el link';
+}
 function driveThumb(url){ const id = driveId(url); return id ? 'https://drive.google.com/thumbnail?id=' + id + '&sz=w480' : null; }
 function uid(p){ return p + Date.now().toString(36) + Math.random().toString(36).slice(2, 6); }
 function hoyISO(){ const d = new Date(); return d.getFullYear() + '-' + String(d.getMonth()+1).padStart(2,'0') + '-' + String(d.getDate()).padStart(2,'0'); }
@@ -631,6 +679,7 @@ function normalizar(it){
   it.entregas = Array.isArray(it.entregas) ? it.entregas : [];
   it.publicado = it.publicado || {}; it.archivado = it.archivado || {}; it.historial = it.historial || [];
   it.plan = it.plan || {}; it.plan.toni = it.plan.toni || {}; it.checklist = it.checklist || {};
+  it.propuesta = it.propuesta || {};
   if(it.hooksOn == null) it.hooksOn = it.hooks.length > 0 || it.entregas.some(e => e.hookId);
   it.versiones.forEach(v => {
     v.scriptLines = Array.isArray(v.scriptLines) ? v.scriptLines : [];
@@ -806,6 +855,7 @@ function moverA(id, estado, extra){
   const it = itemPor(id); if(!it || it.estado === estado) { if(extra && extra.length) cambiar(id, extra); return; }
   const ops = (extra || []).slice();
   if(estado === 'archivado') ops.push({ op:'set', path:'archivado', value:{ motivo: (it.archivado && it.archivado.motivo) || '', desde: it.estado, fecha: new Date().toISOString() } });
+  if(estado === 'propuesta') ops.push({ op:'set', path:'propuesta.estado', value:'pendiente' });
   ops.push({ op:'set', path:'estado', value: estado });
   ops.push({ op:'push', path:'historial', value:{ id: uid('h'), estado, desde: it.estado, fecha: new Date().toISOString() } });
   cambiar(id, ops);
@@ -842,7 +892,7 @@ function mesNombre(m, corto){
 function renderMeses(){
   const nav = $('#meses'); if(!nav) return;
   const cuenta = {};
-  items.forEach(it => { if(it.estado === 'archivado' && !verArchivados) return; const m = mesDe(it).mes; cuenta[m] = (cuenta[m] || 0) + 1; });
+  items.forEach(it => { if(it.estado === 'propuesta' || (it.estado === 'archivado' && !verArchivados)) return; const m = mesDe(it).mes; cuenta[m] = (cuenta[m] || 0) + 1; });
   const meses = Object.keys(Object.assign({ [mesActual()]: 0 }, cuenta)).sort().reverse();
   if(mesActivo !== 'todos' && !meses.includes(mesActivo)) meses.push(mesActivo);
   const anioActual = mesActual().slice(0, 4);
@@ -853,7 +903,11 @@ function renderMeses(){
       + ' <span class="n">' + (cuenta[m] || 0) + '</span></button>').join('');
 }
 function coincide(it){
+  if(it.estado === 'propuesta') return false;
   if(mesActivo !== 'todos' && mesDe(it).mes !== mesActivo) return false;
+  return coincideTexto(it);
+}
+function coincideTexto(it){
   if(!filtro) return true;
   const t = [it.titulo, CAT[it.plan.categoria] ? CAT[it.plan.categoria].n : '', it.origen.notaJim, it.seleccion.queFue, it.instrucciones.guion, it.origen.concierto, fCorta(it.origen.concierto)].join(' ').toLowerCase();
   return filtro.split(/\s+/).every(p => t.includes(p));
@@ -903,6 +957,7 @@ function cardHtml(it){
   if(it.origen.concierto) chips.push('<span class="chip">Concierto ' + esc(fCorta(it.origen.concierto)) + (it.origen.hora ? ', ' + esc(String(it.origen.hora).slice(0,5)) : '') + '</span>');
   if(k === 'seleccion' && !it.origen.drive) chips.push('<span class="chip warn">Sin clip todavía</span>');
   if(k === 'seleccion' && it.seleccion.queFue) chips.push('<span class="chip ok">Toni ya lo describió</span>');
+  if(k === 'instrucciones' && it.propuesta.estado === 'aceptada') chips.push('<span class="chip ok">Toni aceptó la propuesta</span>');
   if(k === 'instrucciones'){
     const n = CAMPOS_INSTR.filter(c => (it.instrucciones[c[0]] || '').trim()).length;
     chips.push('<span class="chip' + (n ? '' : ' warn') + '">' + (n ? n + ' de ' + CAMPOS_INSTR.length + ' campos' : 'Sin instrucciones') + '</span>');
@@ -932,6 +987,13 @@ function cardHtml(it){
 function renderBoard(){
   const board = $('#board');
   if(!cargado) return;
+  const enProps = vista === 'propuestas';
+  const porResponder = items.filter(it => it.estado === 'propuesta' && it.propuesta.estado !== 'cambios').length;
+  const np = $('#n-props'); np.hidden = !porResponder; np.textContent = porResponder;
+  document.querySelectorAll('.vistas button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.a === vista)));
+  board.classList.toggle('props', enProps);
+  $('#meses').hidden = enProps; $('#btn-nuevo').hidden = enProps;
+  if(enProps){ board.innerHTML = propuestasHtml(); return; }
   renderMeses();
   const visibles = items.filter(coincide);
   const cols = ESTADOS.filter(e => e.k !== 'archivado' || verArchivados).map(e => {
@@ -1004,6 +1066,7 @@ function tabPorDefecto0(it){
 function abrir(id, sinHistorial){
   const it = itemPor(id); if(!it) return;
   abierto = id; tab = tabPorDefecto(it);
+  if(it.estado === 'propuesta' && vista !== 'propuestas'){ vista = 'propuestas'; renderBoard(); }
   if(!sinHistorial) history.replaceState(null, '', '#v=' + encodeURIComponent(id));
   document.body.style.overflow = 'hidden';
   animarHoja = true;
@@ -1015,7 +1078,7 @@ function cerrar(){
   abierto = null;
   $('#sheet-root').innerHTML = '';
   document.body.style.overflow = '';
-  history.replaceState(null, '', location.pathname + location.search);
+  history.replaceState(null, '', location.pathname + location.search + (vista === 'propuestas' ? '#propuestas' : ''));
   renderBoard();
 }
 
@@ -1032,7 +1095,15 @@ function nextHtml(it){
   const k = it.estado;
   const v = ultimaVersion(it);
   let txt = '', btns = '';
-  if(k === 'seleccion'){
+  if(k === 'propuesta'){
+    if(it.propuesta.estado === 'cambios'){
+      txt = '<b>Toni pidió cambios.</b> Ajusta la propuesta y vuelve a enviársela.';
+      btns = '<button class="btn primary" data-act="propReenviar">Ya la corregí, volver a enviar</button>';
+    }else{
+      txt = '<b>Toni, ¿hacemos este video?</b> Si la aceptas, pasa al tablero con todo lo que ya tiene.';
+      btns = '<button class="btn" data-act="propDescartar">Descartar</button><button class="btn" data-act="propCambios">Pedir cambios</button><button class="btn primary" data-act="propAceptar">Aceptar propuesta</button>';
+    }
+  }else if(k === 'seleccion'){
     txt = '<b>¿Este momento sirve para un video?</b> Si sirve pasa a Pendiente de instrucciones.';
     btns = '<button class="btn" data-act="noSirve">No sirve</button><button class="btn primary" data-act="sirve">Sirve</button>';
   }else if(k === 'instrucciones'){
@@ -1100,19 +1171,19 @@ function renderSheet(conservarScroll){
     + '<input class="sh-title" value="' + esc(it.titulo) + '" data-path="titulo" aria-label="Nombre del video" ' + (LECTURA ? 'readonly' : '') + '>'
     + '<button class="btn" data-act="compartir" title="Copiar el link de esta tarjeta o mandarlo por WhatsApp">Compartir</button>'
     + (LECTURA ? '' : '<div class="menu"><button class="btn ghost" data-act="menuVideo" aria-haspopup="true">Opciones</button><div class="menu-list" id="menu-video" hidden>'
-      + '<label style="cursor:default">Mover a<select class="inp" style="margin-top:6px" data-act-change="moverSelect">' + ESTADOS.map(e => '<option value="' + e.k + '"' + (e.k === it.estado ? ' selected' : '') + '>' + esc(e.n) + '</option>').join('') + '</select></label>'
+      + '<label style="cursor:default">Mover a<select class="inp" style="margin-top:6px" data-act-change="moverSelect">' + ESTADOS.concat(EST.propuesta).map(e => '<option value="' + e.k + '"' + (e.k === it.estado ? ' selected' : '') + '>' + esc(e.n) + '</option>').join('') + '</select></label>'
       + (it.estado !== 'archivado' ? '<button data-act="archivar">Archivar</button>' : '')
       + '<hr><button data-act="eliminar" style="color:var(--danger)">Eliminar del tablero</button>'
       + '</div></div>')
     + '</div>'
     + '<p class="sh-sub">' + (CAT[it.plan.categoria] ? esc(CAT[it.plan.categoria].e + ' ' + CAT[it.plan.categoria].n) + (subDe(it) ? ' → ' + esc(subDe(it).n) : '') + ' · ' : '') + esc(desde.n) + (it.origen.concierto ? '. Concierto del ' + esc(fLarga(it.origen.concierto).toLowerCase()) + '.' : '.')
-    + '<span class="mes-ctl"><label for="f-pubmes">Se sube:</label>' + (LECTURA ? esc(fCorta(get(it, campoFechaPub(it))) || 'sin fecha')
+    + (it.estado === 'propuesta' ? '</p>' : '<span class="mes-ctl"><label for="f-pubmes">Se sube:</label>' + (LECTURA ? esc(fCorta(get(it, campoFechaPub(it))) || 'sin fecha')
       : '<input id="f-pubmes" type="date" data-path="' + campoFechaPub(it) + '" value="' + esc(get(it, campoFechaPub(it)) || '') + '">')
-    + '<span class="st">' + (mesDe(it).conFecha ? 'Cuenta en ' + esc(mesNombre(mesDe(it).mes).toLowerCase()) : 'Sin fecha: se ve en el mes actual') + '</span></span></p>'
-    + railHtml(it)
+    + '<span class="st">' + (mesDe(it).conFecha ? 'Cuenta en ' + esc(mesNombre(mesDe(it).mes).toLowerCase()) : 'Sin fecha: se ve en el mes actual') + '</span></span></p>')
+    + (it.estado === 'propuesta' ? '<div style="height:14px"></div>' : railHtml(it))
     + nextHtml(it)
     + '</div>'
-    + tabsHtml(it)
+    + (it.estado === 'propuesta' ? '' : tabsHtml(it))
     + '<div class="sheet-body">' + cuerpoTab(it) + '</div>'
     + '</div></div>';
   animarHoja = false;
@@ -1149,6 +1220,7 @@ let avTimer;
 window.addEventListener('resize', () => { clearTimeout(avTimer); avTimer = setTimeout(() => { ajustarAltoVideo(); ajustarMinis(); }, 150); });
 
 function cuerpoTab(it){
+  if(it.estado === 'propuesta') return cuerpoPropuesta(it);
   if(tab === 'instrucciones') return tabInstrucciones(it);
   if(tab === 'versiones') return tabVersiones(it);
   if(tab === 'hooks') return tabHooks(it);
@@ -1215,6 +1287,7 @@ function tabInstrucciones(it){
   return '<div class="grid vert">'
     + '<div class="vid-col">' + videoHtml(videoPrincipal(it), true, 'Todavía no hay clip ni versión.') + '</div>'
     + '<div>'
+    + (it.propuesta.respuesta ? '<div class="panel"><h3>Lo que dijo Toni de la propuesta</h3><p style="margin:0;white-space:pre-line">' + esc(it.propuesta.respuesta) + '</p></div>' : '')
     + planPanel(it)
     + '<div class="fechas' + (destaca ? ' destaca' : '') + '" style="margin-bottom:16px"><h3 style="font-family:var(--display);font-size:16px;margin:0 0 10px">Fechas</h3>'
     + '<div class="row2">'
@@ -1230,6 +1303,75 @@ function tabInstrucciones(it){
     + adjuntosPanel(it, 'instrucciones', 'Material', 'Grabaciones, imágenes, logos o audios con indicaciones. Con Grabar hook dejas la idea de un inicio alternativo. Hasta 25 MB por archivo; lo más pesado, súbelo a Drive y pega el link arriba.')
     + '</div></div>';
 }
+
+/* ---------- propuestas para Toni ----------
+   Usan los mismos campos que el tablero (origen.drive, plan.referencia, plan.categoria,
+   instrucciones.guion), así que al aceptarlas no hay que volver a capturar nada. */
+function propCardHtml(it){
+  const th = driveThumb(it.origen.drive), c = CAT[it.plan.categoria], s = subDe(it), g = (it.instrucciones.guion || '').trim();
+  const faltan = [[it.origen.drive, 'video original'], [it.plan.referencia, 'referencia'], [g, 'guion'], [c, 'categoría']].filter(x => !x[0]).map(x => x[1]);
+  return '<button class="card" data-open="' + esc(it.id) + '" style="--c:var(--s-propuesta)"><span class="thumb">'
+    + (th ? '<img src="' + esc(th) + '" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.remove()">' : '')
+    + '<span class="thumb-txt">' + (it.origen.drive ? '' : 'Sin video') + '</span></span>'
+    + '<span class="card-body"><span class="card-title">' + esc(it.titulo || 'Sin nombre') + '</span>'
+    + (g ? '<span class="prop-guion">' + esc(g) + '</span>' : '')
+    + '<span class="chips">' + (c ? '<span class="chip cat">' + esc(c.e + ' ' + c.n.split(/[(/]/)[0].trim()) + '</span>' : '')
+    + (s ? '<span class="chip" style="white-space:normal;line-height:1.25">' + esc(s.n) + '</span>' : '')
+    + (faltan.length ? '<span class="chip warn" style="white-space:normal;line-height:1.25">Falta: ' + faltan.join(', ') + '</span>' : '') + '</span></span></button>';
+}
+function linkPropuestas(){ return location.origin + location.pathname + '#propuestas'; }
+function propuestasHtml(){
+  const todas = items.filter(it => it.estado === 'propuesta');
+  const lista = todas.filter(coincideTexto).sort((a, b) => String(b.creado || '').localeCompare(String(a.creado || '')));
+  const pend = lista.filter(it => it.propuesta.estado !== 'cambios'), camb = lista.filter(it => it.propuesta.estado === 'cambios');
+  const n = todas.filter(it => it.propuesta.estado !== 'cambios').length;
+  const msg = '🎷 ' + (n === 1 ? 'Tienes 1 propuesta de video por revisar' : 'Tienes ' + n + ' propuestas de video por revisar') + '\n' + linkPropuestas();
+  const grupo = (t, l) => l.length ? '<section class="props-g"><h3>' + t + ' (' + l.length + ')</h3><div class="props-grid">' + l.map(propCardHtml).join('') + '</div></section>' : '';
+  return '<div class="props-in"><div class="props-top"><div><h2>Propuestas para Toni</h2><p>Ideas de video con su material, referencia, guion y categoría. Las que Toni acepta pasan a Pendiente de instrucciones.</p></div>'
+    + (LECTURA ? '' : '<div class="props-acts">' + (n ? '<a class="btn" href="https://wa.me/?text=' + encodeURIComponent(msg) + '" target="_blank" rel="noopener">Avisar por WhatsApp</a>' : '') + '<button class="btn primary" data-act="nuevaPropuesta">Nueva propuesta</button></div>') + '</div>'
+    + (lista.length ? grupo('Por responder', pend) + grupo('Toni pidió cambios', camb)
+      : '<div class="empty">' + (filtro && todas.length ? 'Ninguna propuesta coincide con la búsqueda.' : 'No hay propuestas pendientes.') + '</div>') + '</div>';
+}
+function propVideo(titulo, url, vacio){
+  const emb = embedDe(url), web = esWeb(url), abrirB = web ? '<a class="btn sm" href="' + esc(url.trim()) + '" target="_blank" rel="noopener">Abrir en ' + esc(sitioDe(url)) + '</a>' : '';
+  return '<div><h4>' + titulo + '</h4>'
+    + (emb ? '<div class="mini"><iframe src="' + esc(emb) + '" allow="autoplay; fullscreen; encrypted-media" allowfullscreen loading="lazy" title="' + titulo + '"></iframe></div><div class="vid-links"><button class="btn sm" data-act="ampliar" data-a="' + esc(url) + '">Ampliar</button>' + abrirB + '</div>'
+      : '<div class="frame-empty"><span>' + (web ? 'Este link no se puede ver aquí.' : vacio) + '</span>' + abrirB + '</div>') + '</div>';
+}
+function opcionesCat(sel){ return '<option value="">Sin categoría</option>' + CATS.map(c => '<option value="' + c.id + '"' + (c.id === sel ? ' selected' : '') + '>' + esc(c.e + ' ' + c.n) + '</option>').join(''); }
+function opcionesSub(cat, sel){ const c = CAT[cat]; return '<option value="">' + (c ? 'Elige…' : 'Primero elige la categoría') + '</option>' + (c ? c.s.map(s => '<option value="' + s.id + '"' + (s.id === sel ? ' selected' : '') + '>' + esc(s.e + ' ' + s.n) + '</option>').join('') : ''); }
+function cuerpoPropuesta(it){
+  const p = it.plan, s = subDe(it), hist = Array.isArray(it.propuesta.historial) ? it.propuesta.historial : [];
+  return '<div class="grid prop"><div class="prop-vids">'
+    + propVideo('Video original', it.origen.drive, 'Falta el link del video original.')
+    + propVideo('Referencia', p.referencia, 'Falta el link del video de referencia.')
+    + '</div><div>'
+    + '<div class="panel"><h3>Guion sugerido</h3><p class="hint">El texto que va en pantalla. Se puede corregir aquí mismo.</p>' + campo(it, 'instrucciones.guion', 'Guion', { rows:6, ph:CAMPOS_INSTR[0][2] })
+    + campo(it, 'propuesta.nota', 'Nota de Jim', { ph:'Por qué funciona, qué segundos usar, qué copiar de la referencia' }) + '</div>'
+    + '<div class="panel"><h3>Categoría</h3><p class="hint">Las mismas de la app de Toni.</p><div class="row2">'
+    + '<label class="field" for="f-cat"><span>Categoría</span><select class="inp" id="f-cat" data-path="plan.categoria">' + opcionesCat(p.categoria) + '</select></label>'
+    + '<label class="field" for="f-sub"><span>Subcategoría</span><select class="inp" id="f-sub" data-path="plan.subcategoria"' + (CAT[p.categoria] ? '' : ' disabled') + '>' + opcionesSub(p.categoria, p.subcategoria) + '</select></label></div>'
+    + (s ? '<p class="formula" style="margin:0"><b>Fórmula ganadora:</b> ' + esc(s.f) + '</p>' : '') + '</div>'
+    + '<div class="panel"><h3>Respuesta de Toni</h3>' + campo(it, 'propuesta.respuesta', 'Comentarios', { rows:3, ph:'Qué te gusta, qué cambiarías' })
+    + hist.map(h => '<div class="prop-hist"><small>Comentario anterior, ' + esc(fCorta(h.fecha)) + '</small>' + esc(h.texto) + '</div>').join('') + '</div>'
+    + adjuntosPanel(it, 'momento', 'Audios y archivos', 'Si es más fácil explicarlo hablando, graba un audio.')
+    + (LECTURA ? '' : '<div class="panel"><h3>Links</h3>' + campo(it, 'origen.drive', 'Video original', { tipo:'url', ph:'https://drive.google.com/file/d/…' }) + campo(it, 'plan.referencia', 'Video de referencia', { tipo:'url', ph:'https://www.instagram.com/reel/…' }) + '</div>')
+    + '</div></div>';
+}
+function modalPropuesta(){
+  $('#modal-root').innerHTML = '<div class="modal-wrap"><div class="modal" role="dialog" aria-modal="true" aria-labelledby="np-t"><h3 id="np-t">Nueva propuesta para Toni</h3>'
+    + '<label class="field"><span>Nombre</span><input class="inp" id="np-titulo" placeholder="Ej. El trombón contesta al saxo"></label>'
+    + '<label class="field"><span>Video original (link)</span><input class="inp" id="np-drive" type="url" placeholder="https://drive.google.com/file/d/…"></label>'
+    + '<label class="field"><span>Video de referencia (link)</span><input class="inp" id="np-ref" type="url" placeholder="https://www.instagram.com/reel/…"></label>'
+    + '<label class="field"><span>Categoría</span><select class="inp" id="np-cat">' + opcionesCat('') + '</select></label>'
+    + '<label class="field"><span>Subcategoría</span><select class="inp" id="np-sub" disabled>' + opcionesSub('') + '</select></label>'
+    + '<label class="field"><span>Guion sugerido</span><textarea class="inp" id="np-guion" rows="5" placeholder="' + esc(CAMPOS_INSTR[0][2]) + '"></textarea></label>'
+    + '<label class="field"><span>Nota para Toni (opcional)</span><textarea class="inp" id="np-nota" rows="2" placeholder="Por qué funciona, qué segundos usar"></textarea></label>'
+    + '<div class="modal-actions"><span class="st" id="np-st" role="status" style="margin-right:auto"></span><button class="btn" data-act="cerrarModal">Cancelar</button><button class="btn primary" data-act="crearPropuesta">Guardar propuesta</button></div></div></div>';
+  $('#np-cat').addEventListener('change', e => { const x = $('#np-sub'); x.innerHTML = opcionesSub(e.target.value); x.disabled = !e.target.value; });
+  setTimeout(() => { const t = $('#np-titulo'); if(t) t.focus(); }, 20);
+}
+function propResponder(estado, ops){ return [{ op:'set', path:'propuesta.estado', value: estado }, { op:'set', path:'propuesta.respondida', value: new Date().toISOString() }].concat(ops || []); }
 
 /* ---------- plan del video ---------- */
 function planPanel(it){
@@ -1641,6 +1783,48 @@ function formEntrega(it){
    Acciones
    ========================================================= */
 const ACCIONES = {
+  vista(el){ vista = el.dataset.a; history.replaceState(null, '', location.pathname + location.search + (vista === 'propuestas' ? '#propuestas' : '')); renderBoard(); },
+  nuevaPropuesta(){ modalPropuesta(); },
+  async crearPropuesta(el){
+    const v = id => $('#' + id).value.trim(), st = (t, err) => estadoEn('np-st', t, err);
+    if(!v('np-titulo')){ st('Ponle un nombre.', true); $('#np-titulo').focus(); return; }
+    for(const id of ['np-drive', 'np-ref']) if(v(id) && !esWeb(v(id))){ st('El link debe empezar con https://', true); $('#' + id).focus(); return; }
+    const t = new Date().toISOString();
+    const it = normalizar({ id: uid('v'), estado:'propuesta', titulo: v('np-titulo'), creado: t, actualizado: t,
+      historial: [{ id: uid('h'), estado:'propuesta', fecha: t }], origen: { drive: v('np-drive') },
+      seleccion: { decision:'', queFue:'' }, instrucciones: { guion: v('np-guion') },
+      plan: { categoria: v('np-cat'), subcategoria: v('np-sub'), referencia: v('np-ref'), tipo:'editor', toni: {} },
+      propuesta: { estado:'pendiente', nota: v('np-nota'), respuesta:'', historial: [] }, hooksOn: false });
+    el.disabled = true; st('Guardando…');
+    try{
+      await api({ action:'crearItem', item: it });
+      items.push(it); $('#modal-root').innerHTML = ''; renderBoard(); abrir(it.id);
+    }catch(e){ console.error(e); el.disabled = false; st('No se pudo guardar. Revisa tu conexión.', true); }
+  },
+  propAceptar(){
+    const it = itemPor(abierto);
+    moverA(it.id, 'instrucciones', propResponder('aceptada', [{ op:'set', path:'seleccion.decision', value:'sirve' }]));
+    avisar('"' + it.titulo + '" ya está en el tablero, en Pendiente de instrucciones.');
+  },
+  propCambios(){
+    const it = itemPor(abierto);
+    if(!(it.propuesta.respuesta || '').trim() && !it.adjuntos.some(a => a.tipo === 'audio' || /^audio\//.test(a.mime || ''))){
+      const c = $('#f-propuesta_respuesta'); c.placeholder = 'Escribe aquí qué cambiarías y vuelve a tocar Pedir cambios'; c.scrollIntoView({ block:'center' }); c.focus(); return;
+    }
+    cambiar(it.id, propResponder('cambios')); renderSheet(); renderBoard();
+  },
+  propReenviar(){
+    const it = itemPor(abierto), r = (it.propuesta.respuesta || '').trim();
+    cambiar(it.id, (r ? [{ op:'push', path:'propuesta.historial', value:{ id: uid('r'), texto: r, fecha: it.propuesta.respondida || new Date().toISOString() } }, { op:'set', path:'propuesta.respuesta', value:'' }] : []).concat({ op:'set', path:'propuesta.estado', value:'pendiente' }));
+    renderSheet(); renderBoard(); modalCompartir();
+  },
+  propDescartar(){
+    const it = itemPor(abierto);
+    if(!confirm('¿Descartar "' + it.titulo + '"? Queda en Archivados y se puede recuperar.')) return;
+    moverA(it.id, 'archivado', propResponder('descartada'));
+    cambiar(it.id, [{ op:'set', path:'archivado.motivo', value:'Propuesta descartada' }]);
+    renderSheet(); renderBoard();
+  },
   nuevo(){ modalNuevo(); },
   planTipo(el){ const it = itemPor(abierto); if(!it) return; cambiar(it.id, [{ op:'set', path:'plan.tipo', value: el.dataset.a }]); renderSheet(); renderBoard(); },
   toniLlego(){ const it = itemPor(abierto); if(!it) return; cambiar(it.id, [{ op:'set', path:'plan.toni.estado', value:'recibida' }, { op:'set', path:'plan.toni.recibida', value: new Date().toISOString() }]); renderSheet(); renderBoard(); },
@@ -1858,11 +2042,11 @@ const ACCIONES = {
   },
   grabar(el){ toggleGrabar(el.dataset.a); },
   ampliar(el){
-    const url = el.dataset.a, emb = driveEmbed(url);
+    const url = el.dataset.a, emb = embedDe(url) || driveEmbed(url);
     if(!emb) return;
     $('#modal-root').innerHTML = '<div class="cine" data-act="cerrarModal" role="dialog" aria-modal="true" aria-label="Video en grande">'
       + '<div class="frame"><iframe src="' + esc(emb) + '" allow="autoplay; fullscreen" allowfullscreen title="Video"></iframe></div>'
-      + '<div class="cine-bar"><a class="btn sm" href="' + esc(driveVer(url)) + '" target="_blank" rel="noopener">Abrir en Drive</a>'
+      + '<div class="cine-bar"><a class="btn sm" href="' + esc(embedDe(url) && esWeb(url) ? url.trim() : driveVer(url)) + '" target="_blank" rel="noopener">Abrir en ' + (esWeb(url) ? esc(sitioDe(url)) : 'Drive') + '</a>'
       + '<button class="btn sm" data-act="cerrarModal">Cerrar</button></div></div>';
   },
   srt(el){ descargarSrt(el.dataset.a); },
@@ -2105,15 +2289,17 @@ function modalLinks(){
 }
 
 /* ---------- nuevo video ---------- */
-const TIPOS_MSG = [['revision', 'Pendiente de revisión'], ['correcciones', 'Revisión de correcciones'], ['toni', 'Necesito intervención de Toni']];
+const TIPOS_MSG = [['propuesta', 'Propuesta de video por revisar'], ['revision', 'Pendiente de revisión'], ['correcciones', 'Revisión de correcciones'], ['toni', 'Necesito intervención de Toni']];
 function tipoMsgDefecto(it){
   const v = ultimaVersion(it);
+  if(it.estado === 'propuesta') return 'propuesta';
   if(toniPendiente(it)) return 'toni';
   if(v && v.n > 1) return 'correcciones';
   return 'revision';
 }
 function sumarDias(iso, n){ const d = fechaLocal(iso); if(!d) return ''; d.setDate(d.getDate() + n); return d.getFullYear() + '-' + String(d.getMonth()+1).padStart(2,'0') + '-' + String(d.getDate()).padStart(2,'0'); }
 function fechaMsgDefecto(it, tipo){
+  if(tipo === 'propuesta') return '';
   if(tipo === 'toni') return it.plan.toni.limite || '';
   const pub = it.publicacion.fecha || it.fechas.publicacion;
   if(!pub) return '';
@@ -2252,7 +2438,7 @@ document.addEventListener('change', e => {
   if(el.matches('[data-path]') && (el.type === 'date' || el.type === 'url' || el.type === 'month' || el.type === 'time')){
     const idCampo = el.dataset.item || abierto;
     enviar(idCampo); renderBoard();
-    if(abierto && !el.dataset.item && (/\.drive$/.test(el.dataset.path) || /fecha|publicacion$|hora$|limite$/.test(el.dataset.path))) renderSheet();
+    if(abierto && !el.dataset.item && (/\.drive$|plan\.referencia$/.test(el.dataset.path) || /fecha|publicacion$|hora$|limite$/.test(el.dataset.path))) renderSheet();
   }
 });
 document.addEventListener('focusout', e => { if(e.target.matches && e.target.matches('[data-path]')){ const id = e.target.dataset.item || abierto; if(id) enviar(id); } });
@@ -2272,10 +2458,12 @@ document.addEventListener('keydown', e => {
 if(LECTURA) $('#badge-lectura').hidden = false;
 (async () => {
   await cargar();
+  if(location.hash === '#propuestas'){ vista = 'propuestas'; renderBoard(); }
   const m = location.hash.match(/^#v=(.+)$/);
   if(m && itemPor(decodeURIComponent(m[1]))) abrir(decodeURIComponent(m[1]), true);
 })();
 window.addEventListener('hashchange', () => {
+  if(location.hash === '#propuestas' && !abierto){ vista = 'propuestas'; renderBoard(); }
   const m = location.hash.match(/^#v=(.+)$/);
   if(m){ const id = decodeURIComponent(m[1]); if(itemPor(id) && abierto !== id) abrir(id, true); }
 });
